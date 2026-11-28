@@ -1,4 +1,4 @@
 # Fork release identity; leave upstream version.inc unchanged when releasing.
 # When merging upstream, pin the merged upstream commit and review fork_revision.
-fork_revision = 1
+fork_revision = 2
 upstream_commit = "f92a7c065c5718b8ef1baac1cd704df2911238f4"

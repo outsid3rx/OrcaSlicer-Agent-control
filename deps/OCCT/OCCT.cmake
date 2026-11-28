@@ -7,8 +7,12 @@ endif ()
 
 if(WIN32)
     set(library_build_type "Shared")
+    # OCCT has long generated source names. Shorten its build directory so MSVC
+    # can create object files even when the checkout path is lengthy.
+    set(_occt_build_dir BINARY_DIR "${CMAKE_BINARY_DIR}/occt-build")
 else()
     set(library_build_type "Static")
+    set(_occt_build_dir "")
 endif()
 
 # SLIC3R_CAD (declared in deps/CMakeLists.txt) builds OCCT's ModelingAlgorithms module
@@ -30,6 +34,7 @@ if (IN_GIT_REPO)
 endif ()
 
 orcaslicer_add_cmake_project(OCCT
+    ${_occt_build_dir}
     URL https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V8_0_1.zip
     URL_HASH SHA256=7c033d917ee8f040c0512d289dcc5f02c148889d5bac17c3e25639accb44f0da
     # 0001 makes BRepMesh pair each seam pcurve of a cone with the right side of the seam, which
