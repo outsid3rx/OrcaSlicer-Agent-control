@@ -326,7 +326,9 @@ Json OutputArtifact::publish() {
     ensure(set_information&&status_to_error,"unsupported_platform","Windows relative rename is unavailable");
     const auto name=m_impl->destination.filename().wstring();const DWORD bytes=static_cast<DWORD>(sizeof(FILE_RENAME_INFO)+name.size()*sizeof(wchar_t));std::vector<unsigned char> buffer(bytes,0);auto* rename=reinterpret_cast<FILE_RENAME_INFO*>(buffer.data());rename->ReplaceIfExists=m_impl->overwrite?TRUE:FALSE;rename->RootDirectory=nullptr;rename->FileNameLength=static_cast<DWORD>(name.size()*sizeof(wchar_t));std::copy(name.begin(),name.end(),rename->FileName);
     IO_STATUS_BLOCK status{};const NTSTATUS result=set_information(m_impl->publication.value,&status,rename,bytes,static_cast<FILE_INFORMATION_CLASS>(10));
-    if(result<0){const DWORD error=status_to_error(result);::SetLastError(error);win_checked(false,error==ERROR_ALREADY_EXISTS||error==ERROR_FILE_EXISTS?"already_exists":"file_error","Atomic output publication failed");}m_impl->publication_committed=true;
+    if(result<0){const DWORD error=status_to_error(result);::SetLastError(error);win_checked(false,error==ERROR_ALREADY_EXISTS||error==ERROR_FILE_EXISTS?"already_exists":"file_error","Atomic output publication failed");}
+    ensure(actual_path(m_impl->publication.value)==m_impl->destination,"conflict","Output directory moved during publication");
+    m_impl->publication_committed=true;m_impl->publication=Handle();
     return {{"path",m_impl->destination.u8string()},{"sha256",hash},{"size",final_size}};
 #else
     const auto parent_path=actual_path(m_impl->parent.value);
