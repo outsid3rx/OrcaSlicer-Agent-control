@@ -316,8 +316,17 @@ Json OutputArtifact::publish() {
     constexpr std::uintmax_t limit=2ULL*1024*1024*1024;std::uintmax_t size=0;const auto before=regular_info(source.value,limit,size);
     m_impl->publication=exclusive_relative_file(m_impl->parent.value,L"."+m_impl->staging.path.filename().wstring()+L".publish");copy_bytes(source.value,m_impl->publication.value,limit);win_checked(::FlushFileBuffers(m_impl->publication.value)!=0,"file_error","Cannot finish staged artifact");
     std::uintmax_t final_size=0;const auto after=regular_info(source.value,limit,final_size);ensure(size==final_size&&before.LastWriteTime.QuadPart==after.LastWriteTime.QuadPart&&before.ChangeTime.QuadPart==after.ChangeTime.QuadPart,"conflict","Export changed during publication");const auto hash=file_sha256(m_impl->path);
-    const auto name=m_impl->destination.filename().wstring();const DWORD bytes=static_cast<DWORD>(sizeof(FILE_RENAME_INFO)+name.size()*sizeof(wchar_t));std::vector<unsigned char> buffer(bytes,0);auto* rename=reinterpret_cast<FILE_RENAME_INFO*>(buffer.data());rename->ReplaceIfExists=m_impl->overwrite?TRUE:FALSE;rename->RootDirectory=m_impl->parent.value;rename->FileNameLength=static_cast<DWORD>(name.size()*sizeof(wchar_t));std::copy(name.begin(),name.end(),rename->FileName);
-    const BOOL renamed=::SetFileInformationByHandle(m_impl->publication.value,FileRenameInfo,rename,bytes);const DWORD error=::GetLastError();win_checked(renamed!=0,error==ERROR_ALREADY_EXISTS||error==ERROR_FILE_EXISTS?"already_exists":"file_error","Atomic output publication failed");m_impl->publication_committed=true;
+    // A simple native rename stays in the opened file's directory, even if the
+    // directory is moved after validation. Do not resolve the destination by path.
+    using SetInformation=NTSTATUS(NTAPI*)(HANDLE,PIO_STATUS_BLOCK,PVOID,ULONG,FILE_INFORMATION_CLASS);
+    using StatusToError=ULONG(WINAPI*)(NTSTATUS);
+    const auto ntdll=::GetModuleHandleW(L"ntdll.dll");
+    const auto set_information=reinterpret_cast<SetInformation>(::GetProcAddress(ntdll,"NtSetInformationFile"));
+    const auto status_to_error=reinterpret_cast<StatusToError>(::GetProcAddress(ntdll,"RtlNtStatusToDosError"));
+    ensure(set_information&&status_to_error,"unsupported_platform","Windows relative rename is unavailable");
+    const auto name=m_impl->destination.filename().wstring();const DWORD bytes=static_cast<DWORD>(sizeof(FILE_RENAME_INFO)+name.size()*sizeof(wchar_t));std::vector<unsigned char> buffer(bytes,0);auto* rename=reinterpret_cast<FILE_RENAME_INFO*>(buffer.data());rename->ReplaceIfExists=m_impl->overwrite?TRUE:FALSE;rename->RootDirectory=nullptr;rename->FileNameLength=static_cast<DWORD>(name.size()*sizeof(wchar_t));std::copy(name.begin(),name.end(),rename->FileName);
+    IO_STATUS_BLOCK status{};const NTSTATUS result=set_information(m_impl->publication.value,&status,rename,bytes,static_cast<FILE_INFORMATION_CLASS>(10));
+    if(result<0){const DWORD error=status_to_error(result);::SetLastError(error);win_checked(false,error==ERROR_ALREADY_EXISTS||error==ERROR_FILE_EXISTS?"already_exists":"file_error","Atomic output publication failed");}m_impl->publication_committed=true;
     return {{"path",m_impl->destination.u8string()},{"sha256",hash},{"size",final_size}};
 #else
     const auto parent_path=actual_path(m_impl->parent.value);
