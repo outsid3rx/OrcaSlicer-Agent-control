@@ -701,10 +701,7 @@ void ArrangeJob::prepare()
     const DynamicPrintConfig& global_config = wxGetApp().preset_bundle->full_config();
     if (wxGetApp().preset_bundle->is_bbl_vendor() && params.avoid_extrusion_cali_region && global_config.opt_bool("scan_first_layer"))
         plate_list.preprocess_nonprefered_areas(m_unselected, MAX_NUM_PLATES);
-    update_arrange_params(params, m_plater->config(), m_selected);
-    update_selected_items_inflation(m_selected, m_plater->config(), params);
-    update_unselected_items_inflation(m_unselected, m_plater->config(), params);
-    update_selected_items_axis_align(m_selected, m_plater->config(), params);
+    update_arrange_items(m_selected, m_unselected, m_plater->config(), params);
     m_bedpts = get_shrink_bedpts(m_plater->config(), params);
     const ImexArranger imex(m_imex, params, m_bedpts);
     imex.add_keep_outs(m_unselected);
