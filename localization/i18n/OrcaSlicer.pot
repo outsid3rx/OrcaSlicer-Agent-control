@@ -10471,6 +10471,20 @@ msgstr ""
 msgid "Associate web links to OrcaSlicer"
 msgstr ""
 
+#. TRN %s is the URL scheme for Bambu Studio model links.
+#, c-format
+msgid "Set OrcaSlicer as the default application for %s model links."
+msgstr ""
+
+msgid "Open Bambu Studio links in OrcaSlicer"
+msgstr ""
+
+msgid "macOS would open these links in a different copy of OrcaSlicer."
+msgstr ""
+
+msgid "Could not change the default application for Bambu Studio links."
+msgstr ""
+
 msgid "Developer"
 msgstr ""
 

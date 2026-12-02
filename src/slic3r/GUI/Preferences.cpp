@@ -73,6 +73,12 @@
 #include "NetworkPluginDialog.hpp"
 #include "DownloadProgressDialog.hpp"
 
+#ifdef __APPLE__
+#include "BambuLinkAssociation.hpp"
+#include <wx/checkbox.h>
+#include <wx/weakref.h>
+#endif
+
 #ifdef __WINDOWS__
 #ifdef _MSW_DARK_MODE
 #include "dark_mode.hpp"
@@ -2332,6 +2338,46 @@ void PreferencesDialog::create_items()
 
     g_sizer->AddSpacer(FromDIP(10));
     sizer_page->Add(g_sizer, 0, wxEXPAND);
+    }
+#elif defined(__APPLE__)
+    if (can_associate_bambu_links()) {
+        m_pref_tabs->AppendItem(_L("Associate"));
+        f_sizers.push_back(new wxFlexGridSizer(1, 1, v_gap, 0));
+        g_sizer = f_sizers.back();
+        g_sizer->AddGrowableCol(0, 1);
+        g_sizer->Add(create_item_title(_L("Associate web links to OrcaSlicer")), 1, wxEXPAND);
+
+        // TRN %s is the URL scheme for Bambu Studio model links.
+        const wxString tooltip = wxString::Format(_L("Set OrcaSlicer as the default application for %s model links."), wxString("bambustudioopen://"));
+        auto* row = new wxBoxSizer(wxHORIZONTAL);
+        row->AddSpacer(FromDIP(DESIGN_LEFT_MARGIN));
+        auto* checkbox = new wxCheckBox(m_parent, wxID_ANY, _L("Open Bambu Studio links in OrcaSlicer"));
+        checkbox->SetToolTip(tooltip);
+        checkbox->SetValue(is_bambu_link_handler());
+        row->Add(checkbox, 0, wxALIGN_CENTER_VERTICAL | wxTOP | wxBOTTOM, FromDIP(3));
+        g_sizer->Add(row);
+
+        const wxWeakRef<wxCheckBox> control(checkbox);
+        checkbox->Bind(wxEVT_CHECKBOX, [control](wxCommandEvent& event) {
+            control->Enable(false);
+            set_bambu_link_handler(event.IsChecked(), [control](BambuLinkAssociationResult result) {
+                if (!control)
+                    return;
+                control->SetValue(is_bambu_link_handler());
+                control->Enable(true);
+                if (result == BambuLinkAssociationResult::DifferentOrcaSlicerCopy)
+                    show_error(control->GetParent(), _L("macOS would open these links in a different copy of OrcaSlicer."));
+                else if (result == BambuLinkAssociationResult::Failed)
+                    show_error(control->GetParent(), _L("Could not change the default application for Bambu Studio links."));
+            });
+        });
+        Bind(wxEVT_ACTIVATE, [control](wxActivateEvent& event) {
+            if (event.GetActive() && control && control->IsEnabled())
+                control->SetValue(is_bambu_link_handler());
+            event.Skip();
+        });
+        g_sizer->AddSpacer(FromDIP(10));
+        sizer_page->Add(g_sizer, 0, wxEXPAND);
     }
 #endif // _WIN32
 

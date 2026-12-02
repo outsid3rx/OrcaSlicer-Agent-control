@@ -893,6 +893,7 @@ endif ()
 
 if (APPLE)
     list(APPEND SLIC3R_GUI_SOURCES
+            GUI/BambuLinkAssociationMac.mm
             Utils/RetinaHelperImpl.mm
             Utils/MacDarkMode.mm
             GUI/RemovableDriveManagerMM.mm
@@ -997,6 +998,7 @@ elseif (CMAKE_SYSTEM_NAME STREQUAL "Linux")
         ${CURL_LIBRARIES}
     )
 elseif (APPLE)
+    target_link_libraries(libslic3r_gui "-framework CoreServices")
     if(CMAKE_VERSION VERSION_GREATER_EQUAL "4.0")
         target_link_libraries(libslic3r_gui ${DISKARBITRATION_LIBRARY} "-framework Security" "-framework OpenGL")
     else()
